@@ -22,7 +22,8 @@ import {
 } from '../configs/one-click.config';
 import { NearService } from './near.service';
 import { publicAssetIdentifier } from '../utils/private-assets';
-import { tokens } from 'src/configs/tokens.config';
+import { tokens } from '../configs/tokens.config';
+import { quoteNonceTtlMs } from '../configs/quoter.config';
 
 type OneClickUserToken = {
   accessToken: string;
@@ -31,12 +32,19 @@ type OneClickUserToken = {
 
 export type SignedIntent = Extract<MultiPayload, { standard: 'nep413' }>;
 
+export type QuoteNonce = {
+  nonce: string;
+  /** Set in confidential mode: the contract rejects intents whose deadline exceeds it. */
+  expiresAt?: Date;
+};
+
 const authTokenRefreshSkewMs = 60_000;
 const oneClickAuthIntentTtlMs = 5 * 60_000;
 const oneClickAuthReferral = 'near-intents-amm-solver';
-// buildWithSalt() only derives a nonce from the salt when none was set explicitly,
-// so the public mode passes this placeholder together with its own nonce.
+// buildWithSalt() only derives a nonce from the salt when none was set explicitly;
+// the solver always sets its own nonce, so the salt argument is never used.
 const unusedSalt = new Uint8Array(4);
+const versionedNonceRandomBytesLength = 15;
 
 export class IntentsService {
   private oneClickUserToken?: OneClickUserToken;
@@ -60,33 +68,48 @@ export class IntentsService {
     }
   }
 
-  public generateDeterministicNonce(input: string) {
-    const hash = createHash('sha256');
-    hash.update(input);
-    return hash.digest('base64');
+  /**
+   * Derives the nonce shared by every quote signed against the same reserves, so
+   * that at most one of them can execute on-chain.
+   *
+   * Public mode uses the raw hash of the input. Confidential Intents expects
+   * versioned nonces (contract salt + deadline + 15 bytes) so the contract can
+   * garbage-collect them after the deadline; there the hash fills the 15 bytes
+   * and `expiresAt` tells the quoter when to derive a new nonce.
+   */
+  public generateQuoteNonce(input: string): QuoteNonce {
+    const digest = createHash('sha256').update(input).digest();
+    if (!isConfidentialMode) {
+      return { nonce: digest.toString('base64') };
+    }
+
+    const expiresAt = new Date(Date.now() + quoteNonceTtlMs);
+    const nonce = VersionedNonceBuilder.encodeNonce(
+      this.parsePrivateIntentsContractSalt(),
+      expiresAt,
+      digest.subarray(0, versionedNonceRandomBytesLength),
+    );
+
+    return { nonce, expiresAt };
   }
 
   /**
-   * Signs a `token_diff` intent for the contract the solver currently trades on.
-   * Confidential Intents requires a versioned nonce derived from the contract
-   * salt; in public mode the caller keeps providing its own nonce, so that all
-   * quotes signed against the same reserves stay mutually exclusive on-chain.
+   * Signs a `token_diff` intent for the contract the solver currently trades on
+   * with the nonce provided by the caller (see `generateQuoteNonce`).
    */
   public async signTokenDiff(
     diff: Record<string, string>,
     deadline: Date,
-    publicNonce: string,
+    nonce: string,
   ): Promise<{ signedData: SignedIntent; quoteHash: string }> {
-    const builder = this.getSdk()
+    const payload = this.getSdk()
       .intentBuilder()
       .setSigner(this.nearService.getIntentsAccountId())
       .setVerifyingContract(activeIntentsContract)
       .setDeadline(deadline)
-      .addIntent({ intent: 'token_diff', diff });
-
-    const payload = isConfidentialMode
-      ? builder.buildWithSalt(this.parsePrivateIntentsContractSalt())
-      : builder.setNonce(publicNonce).buildWithSalt(unusedSalt);
+      .setNonce(nonce)
+      .addIntent({ intent: 'token_diff', diff })
+      .buildWithSalt(unusedSalt);
 
     const signedData = await this.getSigner().signIntent(payload);
 

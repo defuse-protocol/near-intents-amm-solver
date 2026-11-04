@@ -125,7 +125,7 @@ In confidential mode:
 - the solver quotes their confidential asset identifiers: `imt:<PRIVATE_TREASURY_ACCOUNT_ID>:nep141:<token>`;
 - the solver connects to `PRIVATE_RELAY_WS_URL`;
 - the solver signs `token_diff` intents for `PRIVATE_INTENTS_CONTRACT`;
-- the solver signs private quote responses with versioned nonces;
+- the solver signs private quote responses with versioned nonces derived from the current reserves, so that quotes against the same reserves stay mutually exclusive on-chain as in public mode;
 - the solver sends quote responses the same way it does in public mode and confirms received quote status updates.
 
 Required confidential env vars:

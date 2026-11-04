@@ -50,8 +50,19 @@
   },
   "jest": {
     "transform": {
-      "^.+\\.(t|j)s$": "ts-jest"
-    }
+      "^.+\\.(t|j)s$": [
+        "ts-jest",
+        {
+          "isolatedModules": true,
+          "tsconfig": {
+            "allowJs": true
+          }
+        }
+      ]
+    },
+    "transformIgnorePatterns": [
+      "/node_modules/(?!(@noble|@scure|@xrplf|@omni-bridge|near-kit|@hot-labs)/)[^/]+/(?!.*node_modules/)"
+    ]
   },
   "engines": {
     "node": ">=20.18.0"
