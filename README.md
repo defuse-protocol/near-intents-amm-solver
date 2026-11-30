@@ -96,6 +96,8 @@ mint only into the quoted deposit address, amounts and fees within limits). If a
 have left Intents it stops until restarted; the logs carry the deposit addresses and transaction hashes.
 Supported: Base, Arbitrum, Polygon, Avalanche. Needs Node 20.19 or later. Not supported in TEE mode.
 
+Questions about this feature: partners@xebra.exchange, or [@xebra_exchange on X](https://x.com/xebra_exchange).
+
 ## Preparation before the first run
 
 For the AMM solver to function properly, reserves of the tokens specified in `AMM_TOKEN1_ID` and `AMM_TOKEN2_ID` must be deposited to the Near Intents contract. Additionally, the solver's public key must be registered with the contract.
