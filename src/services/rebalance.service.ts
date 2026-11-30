@@ -47,6 +47,9 @@ export class RebalanceService {
     if (config.chains.length !== 2 || config.chains[0] === config.chains[1]) {
       throw new Error('REBALANCE_CHAINS must name two different chains, in AMM_TOKEN1_ID, AMM_TOKEN2_ID order');
     }
+    if (config.maxAmount < config.minAmount) {
+      throw new Error('REBALANCE_MAX_AMOUNT must not be below REBALANCE_MIN_AMOUNT');
+    }
     if (!config.evmAddress) throw new Error('REBALANCE_EVM_ADDRESS is not defined');
   }
 
@@ -113,6 +116,13 @@ export class RebalanceService {
       assetId: this.tokens[move.from],
       amount: move.amount,
     });
+    // What the wallet is promised bounds what is bridged: checked before anything is signed.
+    const amount = toUnits(withdrawal.receives);
+    const withdrawFee = move.amount - amount;
+    if (amount <= BigInt(0) || withdrawFee < BigInt(0) || withdrawFee > config.maxFee) {
+      throw new Error(`Refusing to sign: withdrawal would deliver ${withdrawal.receives} of ${request.amount}`);
+    }
+    const bridgeBudget = config.maxFee - withdrawFee;
     const signed = await deps.signMessage(
       serializeIntent(payload.message, payload.recipient, payload.nonce, SignStandardEnum.nep413),
     );
@@ -126,9 +136,8 @@ export class RebalanceService {
     if (withdrawn !== 'SUCCESS') throw new Error(`Withdrawal ended ${withdrawn}`);
 
     // 2. Burn on the source chain, minting into a deposit address on the destination.
-    const amount = toUnits(withdrawal.receives);
     const deposit = await deps.rebalancer.prepareDeposit(
-      { ...request, maxTotalFee: toUsdc(config.maxFee) },
+      { ...request, maxTotalFee: toUsdc(bridgeBudget) },
       { amount: withdrawal.receives },
     );
     const calls = verifySteps(deposit.build.steps, {
@@ -136,7 +145,7 @@ export class RebalanceService {
       to: rebalanceChains[to],
       depositAddress: deposit.depositAddress,
       amount,
-      maxFee: config.maxFee,
+      maxFee: bridgeBudget,
     });
     this.logger.info(`Bridging, 1Click deposit address ${deposit.depositAddress}`);
     for (const call of calls) {

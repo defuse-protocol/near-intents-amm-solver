@@ -42,7 +42,7 @@ export function verifySteps(
     to: RebalanceChain;
     /** The 1Click deposit address Circle must mint into. */
     depositAddress: string;
-    /** Most USDC units the wallet may part with, fees included. */
+    /** The USDC units the wallet parts with, Xebra's fee included. All of it must be used. */
     amount: bigint;
     /** Most USDC units all fees together may take. */
     maxFee: bigint;
@@ -91,7 +91,7 @@ export function verifySteps(
 
   if (burned === undefined) fail('no burn step');
   if (approved !== undefined && approved !== burned) fail('approval differs from the amount burned');
-  if (burned + xebraFee > expect.amount) fail('more USDC leaves the wallet than planned');
+  if (burned + xebraFee !== expect.amount) fail('the USDC leaving the wallet differs from the amount planned');
   if (circleFee + xebraFee > expect.maxFee) fail('fees exceed REBALANCE_MAX_FEE');
   return calls;
 }

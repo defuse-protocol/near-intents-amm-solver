@@ -18,6 +18,9 @@ describe('planMove', () => {
   it('moves from the full side to even the two out', () => {
     expect(planMove([usdc(10_000), usdc(90_000)], limits)).toEqual({ from: 1, to: 0, amount: usdc(40_000) });
   });
+  it('keeps a very small low share', () => {
+    expect(planMove([BigInt(0), usdc(100_000)], { ...limits, lowShare: 0.00001 })?.amount).toBe(usdc(50_000));
+  });
   it('caps a move and skips one too small to be worth it', () => {
     expect(planMove([usdc(500_000), BigInt(0)], limits)?.amount).toBe(usdc(100_000));
     expect(planMove([usdc(9_000), usdc(500)], limits)).toBeNull();
@@ -92,6 +95,7 @@ describe('verifySteps', () => {
     ['another recipient', { depositAddress: attacker }],
     ['another destination', { to: rebalanceChains.polygon }],
     ['more than planned', { amount: usdc(99) }],
+    ['less than planned', { amount: usdc(101) }],
     ['fees above the maximum', { maxFee: BigInt(50_000) }],
   ])('refuses a burn with %s', (_, change) => {
     expect(() => verifySteps(sample, { ...expected, ...change })).toThrow('Refusing to sign');
@@ -190,6 +194,18 @@ describe('RebalanceService', () => {
     await service.run();
     expect(d.signMessage).not.toHaveBeenCalled();
     expect(d.rebalancer.estimate).toHaveBeenCalledTimes(2);
+  });
+
+  it.each(['40001', '39000', '0'])('signs nothing when the withdrawal would deliver %s of 40000', async (receives) => {
+    const d = deps({ startWithdrawal: jest.fn().mockResolvedValue({ ...withdrawal('abc'), receives }) });
+    await new RebalanceService(config({ REBALANCE_DRY_RUN: 'false' }), tokens, d).run();
+    expect(d.signMessage).not.toHaveBeenCalled();
+    expect(d.rebalancer.submitWithdrawal).not.toHaveBeenCalled();
+  });
+
+  it('refuses a maximum below the minimum', () => {
+    const limits = { REBALANCE_MIN_AMOUNT: '10000', REBALANCE_MAX_AMOUNT: '5000' };
+    expect(() => new RebalanceService(config(limits), tokens, deps())).toThrow('REBALANCE_MAX_AMOUNT');
   });
 
   it('halts when a run fails after the withdrawal is submitted', async () => {

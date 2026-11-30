@@ -12,7 +12,8 @@ export function planMove(
   if (total === BigInt(0)) return null;
   const to = reserves[0] <= reserves[1] ? 0 : 1;
   const from = to === 0 ? 1 : 0;
-  const lowBelow = (total * BigInt(Math.round(opts.lowShare * 10_000))) / BigInt(10_000);
+  const scale = 1_000_000_000;
+  const lowBelow = (total * BigInt(Math.round(opts.lowShare * scale))) / BigInt(scale);
   if (reserves[to] >= lowBelow) return null;
   let amount = total / BigInt(2) - reserves[to];
   if (amount > opts.maxAmount) amount = opts.maxAmount;
