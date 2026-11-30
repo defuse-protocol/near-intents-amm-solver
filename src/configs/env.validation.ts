@@ -46,4 +46,18 @@ export const envVariablesValidationSchema = Joi.object({
     then: Joi.number().positive().required(),
     otherwise: Joi.number().positive().default(0.3),
   }),
+
+  // optional USDC rebalancing between the two AMM tokens, see README
+  REBALANCE_ENABLED: Joi.boolean().default(false),
+  REBALANCE_DRY_RUN: Joi.boolean().default(true),
+  REBALANCE_CHAINS: Joi.alternatives().conditional('REBALANCE_ENABLED', {
+    is: true,
+    then: Joi.string().required(),
+    otherwise: Joi.string().allow('', null),
+  }),
+  REBALANCE_LOW_SHARE: Joi.number().greater(0).less(0.5).default(0.2),
+  REBALANCE_MIN_AMOUNT: Joi.number().positive().default(10000),
+  REBALANCE_MAX_AMOUNT: Joi.number().positive().default(100000),
+  REBALANCE_MAX_FEE: Joi.number().positive().default(25),
+  REBALANCE_INTERVAL_MS: Joi.number().integer().min(10000).default(60000),
 }).unknown();

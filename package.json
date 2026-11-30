@@ -16,11 +16,13 @@
   "license": "MIT",
   "dependencies": {
     "@phala/dstack-sdk": "^0.5.5",
+    "@xebra/sdk": "^0.5.0",
     "big.js": "^6.2.2",
     "borsh": "^2.0.0",
     "borsher": "^3.5.0",
     "bs58": "^6.0.0",
     "dotenv": "^16.4.7",
+    "ethers": "^6.17.0",
     "joi": "^17.13.3",
     "near-api-js": "^4.0.3",
     "near-seed-phrase": "^0.2.1",
