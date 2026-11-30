@@ -57,7 +57,7 @@ export const envVariablesValidationSchema = Joi.object({
   }),
   REBALANCE_LOW_SHARE: Joi.number().greater(0).less(0.5).default(0.2),
   REBALANCE_MIN_AMOUNT: Joi.number().positive().default(10000),
-  REBALANCE_MAX_AMOUNT: Joi.number().positive().default(100000),
+  REBALANCE_MAX_AMOUNT: Joi.number().positive().min(Joi.ref('REBALANCE_MIN_AMOUNT')).default(100000),
   REBALANCE_MAX_FEE: Joi.number().positive().default(25),
   REBALANCE_INTERVAL_MS: Joi.number().integer().min(10000).default(60000),
 }).unknown();

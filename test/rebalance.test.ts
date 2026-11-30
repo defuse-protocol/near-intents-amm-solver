@@ -1,5 +1,6 @@
 import { Interface } from 'ethers';
 import { rebalanceChains, rebalanceConfig } from '../src/configs/rebalance.config';
+import { envVariablesValidationSchema } from '../src/configs/env.validation';
 import { RebalanceDeps, RebalanceService } from '../src/services/rebalance.service';
 import { planMove } from '../src/utils/rebalance-plan';
 import { Step, verifySteps, verifyWithdrawalIntent } from '../src/utils/verify-rebalance';
@@ -10,6 +11,23 @@ const tokens = [
   'nep141:base-0x833589fcd6edb6e08f4c7c32d4f71b54bda02913.omft.near',
   'nep141:arb-0xaf88d065e77c8cc2239327c5edb3a432268e5831.omft.near',
 ];
+
+describe('environment', () => {
+  const check = (min: string, max: string) =>
+    envVariablesValidationSchema.validate({
+      NEAR_ACCOUNT_ID: 'solver.near',
+      NEAR_PRIVATE_KEY: 'key',
+      AMM_TOKEN1_ID: tokens[0],
+      AMM_TOKEN2_ID: tokens[1],
+      REBALANCE_MIN_AMOUNT: min,
+      REBALANCE_MAX_AMOUNT: max,
+    }).error?.message;
+
+  it('refuses a rebalance maximum below the minimum, and allows equal limits', () => {
+    expect(check('10000', '5000')).toContain('REBALANCE_MAX_AMOUNT');
+    expect(check('10000', '10000')).toBeUndefined();
+  });
+});
 
 describe('planMove', () => {
   it('leaves a balanced pair alone', () => {
