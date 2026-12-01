@@ -59,6 +59,45 @@ In TEE Mode, the solver pool contract owns the token reserves on the NEAR Intent
 - `MARGIN_PERCENT` — AMM margin percent, must be positive (default: `0.3`)
 - `ONE_CLICK_API_ONLY` - Set to true to only allow the solver to parse requests coming from the 1Click API
 
+## Optional: USDC rebalancing
+
+If the pair is the same USDC on two chains, one side can run out while the other is full. With
+`REBALANCE_ENABLED=true` the solver moves its own USDC back: it signs a NEAR Intents withdrawal to its
+own EVM wallet, burns with Circle's CCTP so that native USDC is minted into a 1Click deposit address on
+the other chain, and 1Click credits it back to the solver's Intents account. The transactions are built by
+the [Xebra](https://xebra.exchange) SDK ([`@xebra/sdk`](https://www.npmjs.com/package/@xebra/sdk)), which
+is maintained by the author of this feature. **Xebra charges a fee** for the CCTP leg (shown in each
+estimate, 0.01% plus 0.01 USDC at the time of writing), besides Circle's own.
+
+```bash
+AMM_TOKEN1_ID=base-0x833589fcd6edb6e08f4c7c32d4f71b54bda02913.omft.near
+AMM_TOKEN2_ID=arb-0xaf88d065e77c8cc2239327c5edb3a432268e5831.omft.near
+REBALANCE_ENABLED=true
+REBALANCE_CHAINS=base,arbitrum        # in AMM_TOKEN1_ID, AMM_TOKEN2_ID order
+REBALANCE_EVM_ADDRESS=0xYourWallet    # same address on both chains
+```
+
+It starts in **dry run**: it only logs what it would move, what it would cost, and what the same move
+would give as one Intents swap. Moving funds additionally needs `REBALANCE_DRY_RUN=false`,
+`REBALANCE_EVM_PRIVATE_KEY`, gas on the source chain and a 1Click partner API key (`ONECLICK_API_KEY`,
+from partners.near-intents.org).
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `REBALANCE_LOW_SHARE` | `0.2` | move when one side holds less than this share of the two |
+| `REBALANCE_MIN_AMOUNT` | `10000` | smallest move, USDC |
+| `REBALANCE_MAX_AMOUNT` | `100000` | largest move, USDC |
+| `REBALANCE_MAX_FEE` | `25` | skip if all fees together exceed this, USDC |
+| `REBALANCE_INTERVAL_MS` | `60000` | how often the reserves are checked |
+| `REBALANCE_RPC_URLS` | public RPCs | one per chain, in `REBALANCE_CHAINS` order |
+
+Safety: it does not sign what an API returns without decoding it first (known contracts, known fee address,
+mint only into the quoted deposit address, amounts and fees within limits). If a run fails after funds may
+have left Intents it stops until restarted; the logs carry the deposit addresses and transaction hashes.
+Supported: Base, Arbitrum, Polygon, Avalanche. Needs Node 22.14 or later. Not supported in TEE mode.
+
+Questions about this feature: partners@xebra.exchange, or [@xebra_exchange on X](https://x.com/xebra_exchange).
+
 ## Preparation before the first run
 
 For the AMM solver to function properly, reserves of the tokens specified in `AMM_TOKEN1_ID` and `AMM_TOKEN2_ID` must be deposited to the Near Intents contract. Additionally, the solver's public key must be registered with the contract.

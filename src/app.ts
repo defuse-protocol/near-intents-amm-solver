@@ -7,6 +7,8 @@ import { HttpService } from './services/http.service';
 import { WebsocketConnectionService } from './services/websocket-connection.service';
 import { WorkerService } from './services/worker.service';
 import { teeEnabled } from 'src/configs/tee.config';
+import { rebalanceConfig } from 'src/configs/rebalance.config';
+import { createRebalanceService } from './services/rebalance.factory';
 
 export async function app() {
   const cacheService = new CacheService();
@@ -30,6 +32,13 @@ export async function app() {
 
   const websocketService = new WebsocketConnectionService(quoterService, cacheService);
   websocketService.start();
+
+  if (rebalanceConfig().enabled) {
+    // In TEE mode the reserves belong to the pool contract, which this does not handle.
+    if (teeEnabled) throw new Error('REBALANCE_ENABLED is not supported in TEE mode');
+    const rebalanceService = await createRebalanceService(nearService, intentsService);
+    rebalanceService.start();
+  }
 
   const httpService = new HttpService();
   httpService.start();
