@@ -114,5 +114,6 @@ export function verifyWithdrawalIntent(
   if (intent.receiver_id !== expect.depositAddress) fail('intent pays someone other than the deposit address');
   const tokens = Object.entries(intent.tokens ?? {});
   if (tokens.length !== 1 || tokens[0][0] !== expect.assetId) fail('intent moves another token');
-  if (BigInt(tokens[0][1] as string) > expect.amount) fail('intent moves more than planned');
+  // Exact, not a ceiling: the bridge burns what the withdrawal promises, from the wallet's own USDC.
+  if (BigInt(tokens[0][1] as string) !== expect.amount) fail('intent does not move the planned amount');
 }

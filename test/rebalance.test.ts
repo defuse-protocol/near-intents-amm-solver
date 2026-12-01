@@ -144,6 +144,8 @@ describe('verifyWithdrawalIntent', () => {
     ['another receiver', { receiver_id: 'mallory.near' }],
     ['another token', { tokens: { 'nep141:wrap.near': '1' } }],
     ['a larger amount', { tokens: { [tokens[0]]: '100000001' } }],
+    // The wallet would make up the difference: the bridge burns what the quote promised.
+    ['a smaller amount', { tokens: { [tokens[0]]: '99999999' } }],
     ['another kind of intent', { intent: 'add_public_key' }],
     ['extra fields', { notify: {} }],
   ])('refuses %s', (_, change) => {
