@@ -94,7 +94,7 @@ from partners.near-intents.org).
 Safety: it does not sign what an API returns without decoding it first (known contracts, known fee address,
 mint only into the quoted deposit address, amounts and fees within limits). If a run fails after funds may
 have left Intents it stops until restarted; the logs carry the deposit addresses and transaction hashes.
-Supported: Base, Arbitrum, Polygon, Avalanche. Needs Node 20.19 or later. Not supported in TEE mode.
+Supported: Base, Arbitrum, Polygon, Avalanche. Needs Node 22.14 or later. Not supported in TEE mode.
 
 Questions about this feature: partners@xebra.exchange, or [@xebra_exchange on X](https://x.com/xebra_exchange).
 
